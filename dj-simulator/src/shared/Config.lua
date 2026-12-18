@@ -32,20 +32,42 @@ Config.LaneColors = {
 -- Tracks: BPM must match the audio so notes land on the beat. Offset = seconds before beat 1.
 -- With SoundId 0 the game runs on a clock instead of the song, so you can test without audio.
 Config.Tracks = {
-	{ Id = "neon", Name = "Neon Nights", SoundId = "rbxassetid://0", BPM = 124, Offset = 0, Length = 90, Density = 0.5, Seed = 11 },
-	{ Id = "drop", Name = "Big Room Drop", SoundId = "rbxassetid://0", BPM = 128, Offset = 0, Length = 90, Density = 0.7, Seed = 22 },
-	{ Id = "rush", Name = "Hyper Rush", SoundId = "rbxassetid://0", BPM = 140, Offset = 0, Length = 90, Density = 0.9, Seed = 33 },
+	{ Id = "neon", Name = "Neon Nights", Genre = "House", SoundId = "rbxassetid://0", BPM = 124, Offset = 0, Length = 90, Density = 0.5, Seed = 11 },
+	{ Id = "drop", Name = "Big Room Drop", Genre = "Big Room", SoundId = "rbxassetid://0", BPM = 128, Offset = 0, Length = 90, Density = 0.7, Seed = 22 },
+	{ Id = "rush", Name = "Hyper Rush", Genre = "Trance", SoundId = "rbxassetid://0", BPM = 140, Offset = 0, Length = 90, Density = 0.85, Seed = 33 },
+	{ Id = "uprising", Name = "Hardcore Uprising", Genre = "Hardcore", SoundId = "rbxassetid://0", BPM = 165, Offset = 0, Length = 90, Density = 0.65, Seed = 44 },
+	{ Id = "gabber", Name = "Gabber Storm", Genre = "Gabber", SoundId = "rbxassetid://0", BPM = 180, Offset = 0, Length = 90, Density = 0.7, Seed = 55 },
 }
 
 Config.Upgrades = {
 	{ Key = "Speakers", Name = "Speakers", Desc = "+50% cash per set", BaseCost = 100, CostMult = 2.2, Max = 10 },
 	{ Key = "Lights", Name = "Light Rig", Desc = "+25% hype per hit", BaseCost = 250, CostMult = 2.4, Max = 10 },
-	{ Key = "Decks", Name = "Pro Decks", Desc = "Unlock the next track", BaseCost = 500, CostMult = 5, Max = #Config.Tracks - 1 },
+	{ Key = "Decks", Name = "Pro Decks", Desc = "Unlock the next track", BaseCost = 500, CostMult = 3.5, Max = #Config.Tracks - 1 },
 }
 
 Config.Judgement = {
 	Perfect = { Window = 0.07, Hype = 10 },
 	Good = { Window = 0.14, Hype = 5 },
+}
+
+-- Show controls for the DJ panel.
+Config.Show = {
+	Modes = { "Pulse", "Chase", "Rainbow", "Wave", "Blackout" },
+	Colors = {
+		Color3.fromRGB(0, 229, 255),
+		Color3.fromRGB(255, 43, 214),
+		Color3.fromRGB(138, 43, 226),
+		Color3.fromRGB(182, 255, 59),
+		Color3.fromRGB(255, 120, 0),
+		Color3.fromRGB(255, 255, 255),
+	},
+	FX = { Fire = 0.5, Confetti = 2, SmokeBurst = 1, Drop = 6 }, -- seconds of cooldown per effect
+	MinBPM = 60,
+	MaxBPM = 220,
+	CrowdRadius = 220, -- studs from the DJ booth that count as "in the crowd"
+	CrowdTick = 5, -- seconds between crowd payouts while music plays
+	CrowdCash = 2, -- cash per tick for each raver
+	DJCashPerFan = 1, -- cash per tick the DJ earns for each raver
 }
 
 Config.Lanes = 4

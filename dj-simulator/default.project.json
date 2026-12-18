@@ -3,7 +3,8 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
-    "ServerScriptService": { "DJServer": { "$path": "src/server" } },
-    "StarterPlayer": { "StarterPlayerScripts": { "DJClient": { "$path": "src/client" } } }
+    "ServerScriptService": { "$path": "src/server" },
+    "StarterPlayer": { "StarterPlayerScripts": { "$path": "src/client" } },
+    "Workspace": { "$properties": { "StreamingEnabled": false } }
   }
 }

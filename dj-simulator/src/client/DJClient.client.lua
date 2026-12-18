@@ -195,8 +195,17 @@ local picker = new("Frame", {
 }, { corner(20), stroke(Config.LaneColors[2], 3), new("UISizeConstraint", { MaxSize = Vector2.new(520, 440) }) })
 label({ Size = UDim2.new(1, 0, 0.13, 0), Position = UDim2.fromScale(0, 0.03), Text = "PICK A TRACK", Parent = picker })
 local closePicker = button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -50, 0, 10), Parent = picker }, "X", Color3.fromRGB(200, 40, 80))
-local pickerList = new("Frame", { Size = UDim2.new(0.9, 0, 0.78, 0), Position = UDim2.fromScale(0.05, 0.19), BackgroundTransparency = 1, Parent = picker }, {
-	new("UIListLayout", { Padding = UDim.new(0, 10) }),
+local pickerList = new("ScrollingFrame", {
+	Size = UDim2.new(0.9, 0, 0.78, 0),
+	Position = UDim2.fromScale(0.05, 0.19),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = picker,
+}, {
+	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 closePicker.Activated:Connect(function()
 	picker.Visible = false
@@ -214,9 +223,9 @@ local function refreshPicker()
 	for i, track in ipairs(Config.Tracks) do
 		local unlocked = i - 1 <= decks
 		local best = myData.Best[track.Id]
-		local text = unlocked and ("%s  ·  %d BPM%s"):format(track.Name, track.BPM, best and ("  ·  Best " .. abbreviate(best)) or "")
+		local text = unlocked and ("%s  ·  %s %d BPM%s"):format(track.Name, track.Genre or "", track.BPM, best and ("  ·  Best " .. abbreviate(best)) or "")
 			or ("LOCKED: %s (buy Pro Decks)"):format(track.Name)
-		local b = button({ Size = UDim2.new(1, 0, 0.3, -8), Parent = pickerList }, text, unlocked and Config.LaneColors[(i - 1) % 4 + 1] or Color3.fromRGB(70, 70, 90))
+		local b = button({ Size = UDim2.new(1, 0, 0, 52), Parent = pickerList }, text, unlocked and Config.LaneColors[(i - 1) % 4 + 1] or Color3.fromRGB(70, 70, 90))
 		b.LayoutOrder = i
 		if unlocked then
 			b.Activated:Connect(function()
@@ -329,9 +338,12 @@ end)
 -- Gameplay --------------------------------------------------------------
 local current -- active set state
 
+local stageMusic = workspace:WaitForChild("StageMusic")
+
+-- The server plays the set on the shared stage music; follow it when it is really playing.
 local function songTime()
-	if current.Sound and current.Sound.IsPlaying then
-		return current.Sound.TimePosition
+	if stageMusic.IsPlaying and stageMusic.SoundId == current.Track.SoundId then
+		return stageMusic.TimePosition
 	end
 	return os.clock() - current.StartClock
 end
@@ -420,10 +432,6 @@ local function stopSet(completed)
 	if state.Conn then
 		state.Conn:Disconnect()
 	end
-	if state.Sound then
-		state.Sound:Stop()
-		state.Sound:Destroy()
-	end
 	for _, n in ipairs(state.Chart) do
 		if n.Gui then
 			n.Gui:Destroy()
@@ -444,7 +452,9 @@ function startSet(track)
 	end
 	local ok, msg = remotes.StartSet:InvokeServer(track.Id)
 	if not ok then
-		flash(string.upper(msg or "can't start"), Color3.fromRGB(255, 70, 90))
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Can't start set", Text = msg or "try again", Duration = 3 })
+		end)
 		return
 	end
 
@@ -456,10 +466,6 @@ function startSet(track)
 		Combo = 0,
 		StartClock = os.clock(),
 	}
-	if hasImage(track.SoundId) then
-		current.Sound = new("Sound", { SoundId = track.SoundId, Volume = 0.8, Parent = SoundService })
-		current.Sound:Play()
-	end
 	playSfx(Config.Sounds.Scratch, 0.6)
 
 	stage.Visible = true
@@ -545,6 +551,12 @@ for lane, pad in ipairs(pads) do
 end
 
 -- Server pushes ---------------------------------------------------------
+remotes.ShowState.OnClientEvent:Connect(function(show)
+	if current and show.DJ ~= player.UserId then
+		stopSet(false) -- lost the decks mid-set
+	end
+end)
+
 remotes.DataChanged.OnClientEvent:Connect(function(d)
 	myData = d
 	refreshHud()

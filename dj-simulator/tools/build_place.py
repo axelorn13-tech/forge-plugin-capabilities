@@ -46,18 +46,31 @@ def part(cls, name, size, pos, rgb, material=256):
                 + color(*rgb) + f'<token name="Material">{material}</token>')
 
 
-workspace = item("Workspace", "Workspace", children=(
+workspace = item("Workspace", "Workspace", '<bool name="StreamingEnabled">false</bool>', children=(
     part("Part", "Baseplate", (512, 20, 512), (0, -10, 0), (25, 22, 45))
-    + part("SpawnLocation", "SpawnLocation", (6, 1, 6), (0, 0.5, 0), (0, 229, 255), material=288)
+    + part("SpawnLocation", "SpawnLocation", (6, 1, 6), (0, 0.5, 40), (0, 229, 255), material=288)
 ))
 lighting = item("Lighting", "Lighting", '<float name="ClockTime">0</float>')
-replicated = item("ReplicatedStorage", "ReplicatedStorage", children=item(
-    "Folder", "Shared", children=script("ModuleScript", "Config", "src/shared/Config.lua")))
-server = item("ServerScriptService", "ServerScriptService",
-              children=script("Script", "DJServer", "src/server/init.server.lua"))
+def folder_children(rel):
+    """Map a source folder like Rojo: *.server.lua -> Script, *.client.lua -> LocalScript, *.lua -> ModuleScript."""
+    out = ""
+    for f in sorted((ROOT / rel).iterdir()):
+        if f.is_dir():
+            out += item("Folder", f.name, children=folder_children(f"{rel}/{f.name}"))
+        elif f.name.endswith(".server.lua"):
+            out += script("Script", f.name[:-len(".server.lua")], f"{rel}/{f.name}")
+        elif f.name.endswith(".client.lua"):
+            out += script("LocalScript", f.name[:-len(".client.lua")], f"{rel}/{f.name}")
+        elif f.name.endswith(".lua"):
+            out += script("ModuleScript", f.name[:-len(".lua")], f"{rel}/{f.name}")
+    return out
+
+
+replicated = item("ReplicatedStorage", "ReplicatedStorage",
+                  children=item("Folder", "Shared", children=folder_children("src/shared")))
+server = item("ServerScriptService", "ServerScriptService", children=folder_children("src/server"))
 starter = item("StarterPlayer", "StarterPlayer", children=item(
-    "StarterPlayerScripts", "StarterPlayerScripts",
-    children=script("LocalScript", "DJClient", "src/client/init.client.lua")))
+    "StarterPlayerScripts", "StarterPlayerScripts", children=folder_children("src/client")))
 
 doc = ('<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
