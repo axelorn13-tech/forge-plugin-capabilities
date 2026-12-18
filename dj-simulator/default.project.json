@@ -1,0 +1,9 @@
+{
+  "name": "DJSimulator",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "DJServer": { "$path": "src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "DJClient": { "$path": "src/client" } } }
+  }
+}
