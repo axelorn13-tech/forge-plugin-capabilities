@@ -15,8 +15,13 @@ default.project.json         Rojo project
 src/shared/Config.lua        -> ReplicatedStorage.Shared.Config (asset ids, tracks, upgrades, charts)
 src/server/init.server.lua   -> ServerScriptService.DJServer (data, booth, hit validation, shop)
 src/client/init.client.lua   -> StarterPlayerScripts.DJClient (HUD, picker, gameplay, shop UI)
+tools/build_place.py         builds DJSimulator.rbxlx, a place file you can open in Studio
 assets/                      UI art made with ForgeGUI (style "Neon Club DJ")
 ```
+
+## Quick start
+
+Run `python3 tools/build_place.py` in this folder. It writes `DJSimulator.rbxlx` with all the scripts in place. Double-click it to open it in Roblox Studio, then press **Play**. Walk to the neon desk and hold **E** to start a set.
 
 ## Setup
 
