@@ -72,6 +72,8 @@ Config.Show = {
 
 Config.Lanes = 4
 Config.Keys = { Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.J, Enum.KeyCode.K }
+-- Controller lanes (PS5: L2 L1 R1 R2, Xbox: LT LB RB RT).
+Config.GamepadKeys = { Enum.KeyCode.ButtonL2, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1, Enum.KeyCode.ButtonR2 }
 Config.LeadTime = 1.6 -- seconds a note is visible before it reaches the pads
 Config.ServerSlack = 0.5 -- extra seconds the server tolerates for latency
 Config.BoothRange = 25 -- studs a player must be within to start a set

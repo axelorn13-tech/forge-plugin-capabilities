@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local remotes = ReplicatedStorage:WaitForChild("DJRemotes")
@@ -78,6 +80,32 @@ local function playSfx(id, volume)
 end
 
 local gui = new("ScreenGui", { Name = "DJGui", ResetOnSpawn = false, IgnoreGuiInset = true, Parent = player:WaitForChild("PlayerGui") })
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- keep UI inside the TV-safe area on consoles
+if GuiService:IsTenFootInterface() then
+	new("UIScale", { Scale = 1.15, Parent = gui }) -- bigger UI when played on a TV (PS5/Xbox)
+end
+
+-- Controller helpers ----------------------------------------------------
+local function usingGamepad()
+	return UserInputService:GetLastInputType().Name:find("Gamepad") ~= nil
+end
+
+-- Show a menu; with a controller, put the selection on its first button so the
+-- left stick / D-pad and Cross (A) work it.
+local function openMenu(frame, firstButton)
+	frame.Visible = true
+	if usingGamepad() and firstButton then
+		GuiService.SelectedObject = firstButton
+	end
+end
+
+local function closeMenu(frame)
+	frame.Visible = false
+	local sel = GuiService.SelectedObject
+	if sel and sel:IsDescendantOf(frame) then
+		GuiService.SelectedObject = nil
+	end
+end
 
 -- HUD ------------------------------------------------------------------
 local hud = new("Frame", { Size = UDim2.fromOffset(220, 100), Position = UDim2.fromOffset(16, 60), BackgroundTransparency = 1, Parent = gui })
@@ -177,11 +205,17 @@ refreshShop = function()
 	end
 end
 
-shopButton.Activated:Connect(function()
-	shop.Visible = not shop.Visible
-end)
+local function toggleShop()
+	if shop.Visible then
+		closeMenu(shop)
+	else
+		local first = shopRows[Config.Upgrades[1].Key]
+		openMenu(shop, first and first.Buy)
+	end
+end
+shopButton.Activated:Connect(toggleShop)
 closeShop.Activated:Connect(function()
-	shop.Visible = false
+	closeMenu(shop)
 end)
 
 -- Track picker ----------------------------------------------------------
@@ -208,7 +242,7 @@ local pickerList = new("ScrollingFrame", {
 	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 closePicker.Activated:Connect(function()
-	picker.Visible = false
+	closeMenu(picker)
 end)
 
 local startSet -- forward declaration
@@ -229,7 +263,7 @@ local function refreshPicker()
 		b.LayoutOrder = i
 		if unlocked then
 			b.Activated:Connect(function()
-				picker.Visible = false
+				closeMenu(picker)
 				startSet(track)
 			end)
 		end
@@ -238,8 +272,14 @@ end
 
 remotes.OpenPicker.OnClientEvent:Connect(function()
 	refreshPicker()
-	shop.Visible = false
-	picker.Visible = true
+	closeMenu(shop)
+	local first
+	for _, c in ipairs(pickerList:GetChildren()) do
+		if c:IsA("GuiButton") and (not first or c.LayoutOrder < first.LayoutOrder) then
+			first = c
+		end
+	end
+	openMenu(picker, first)
 end)
 
 -- Gameplay UI -----------------------------------------------------------
@@ -292,11 +332,10 @@ for lane = 1, Config.Lanes do
 		pad.Image = padImage
 	else
 		corner(12).Parent = pad
-		pad.Text = Config.Keys[lane].Name
-		pad.Font = Enum.Font.FredokaOne
-		pad.TextColor3 = NAVY
-		pad.TextScaled = true
+		pad.Text = ""
 	end
+	pad.Selectable = false -- pads are hit with keys/buttons, not GUI navigation
+	label({ Name = "KeyHint", Size = UDim2.fromScale(0.6, 0.45), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Text = Config.Keys[lane].Name, TextColor3 = NAVY, ZIndex = 4, Parent = pad })
 	pads[lane] = pad
 end
 
@@ -332,7 +371,7 @@ local resultsBody = label({ Size = UDim2.new(0.85, 0, 0.55, 0), Position = UDim2
 local resultsOk = button({ Size = UDim2.fromScale(0.4, 0.14), Position = UDim2.fromScale(0.5, 0.82), AnchorPoint = Vector2.new(0.5, 0), Parent = results }, "NICE!", Config.LaneColors[4])
 resultsOk.TextColor3 = NAVY
 resultsOk.Activated:Connect(function()
-	results.Visible = false
+	closeMenu(results)
 end)
 
 -- Gameplay --------------------------------------------------------------
@@ -539,11 +578,45 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	for lane, key in ipairs(Config.Keys) do
-		if input.KeyCode == key then
+		if input.KeyCode == key or input.KeyCode == Config.GamepadKeys[lane] then
 			pressLane(lane)
 		end
 	end
 end)
+
+-- Show D F J K or L2 L1 R1 R2 on the pads, whichever the player is using.
+local gamepadLabels = { "L2", "L1", "R1", "R2" }
+local function refreshKeyHints()
+	local pad = usingGamepad()
+	for lane, p in ipairs(pads) do
+		p.KeyHint.Text = pad and gamepadLabels[lane] or Config.Keys[lane].Name
+	end
+end
+UserInputService.LastInputTypeChanged:Connect(refreshKeyHints)
+refreshKeyHints()
+
+-- Triangle (Y) opens the shop; Circle (B) closes whichever menu is open.
+ContextActionService:BindActionAtPriority("DJShop", function(_, state)
+	if state ~= Enum.UserInputState.Begin or current then
+		return Enum.ContextActionResult.Pass
+	end
+	closeMenu(picker)
+	toggleShop()
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonY)
+
+ContextActionService:BindActionAtPriority("DJBack", function(_, state)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	for _, frame in ipairs({ results, picker, shop }) do
+		if frame.Visible then
+			closeMenu(frame)
+			return Enum.ContextActionResult.Sink
+		end
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
 for lane, pad in ipairs(pads) do
 	pad.Activated:Connect(function()
 		pressLane(lane)
@@ -574,7 +647,7 @@ remotes.SetResult.OnClientEvent:Connect(function(r)
 		r.Total - r.Perfect - r.Good,
 		r.MaxCombo
 	)
-	results.Visible = true
+	openMenu(results, resultsOk)
 end)
 
 refreshHud()

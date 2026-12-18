@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local remotes = ReplicatedStorage:WaitForChild("DJRemotes")
@@ -308,6 +310,10 @@ local function btn(parent, text, color, order, size)
 end
 
 local gui = new("ScreenGui", { Name = "ShowGui", ResetOnSpawn = false, IgnoreGuiInset = true, Parent = player:WaitForChild("PlayerGui") })
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+if GuiService:IsTenFootInterface() then
+	new("UIScale", { Scale = 1.15, Parent = gui })
+end
 
 -- Toasts
 local toast = new("TextLabel", {
@@ -365,7 +371,7 @@ local function stopDance()
 	danceBtn.Text = "DANCE"
 end
 
-danceBtn.Activated:Connect(function()
+local function toggleDance()
 	if danceTrack then
 		stopDance()
 		return
@@ -394,13 +400,15 @@ danceBtn.Activated:Connect(function()
 			end
 		end)
 	end
-end)
+end
+danceBtn.Activated:Connect(toggleDance)
 player.CharacterAdded:Connect(stopDance)
 
-flashBtn.Activated:Connect(function()
+local function toggleFlash()
 	flashingAllowed = not flashingAllowed
 	flashBtn.Text = flashingAllowed and "FLASH: ON" or "FLASH: OFF"
-end)
+end
+flashBtn.Activated:Connect(toggleFlash)
 
 -- DJ control panel ------------------------------------------------------
 local panel = new("Frame", {
@@ -615,6 +623,112 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+-- Controller (PS5 / Xbox) -----------------------------------------------
+-- DJ:     D-pad left Fire, up Confetti, down DROP, right = jump into the panel (Circle to leave it)
+-- Ravers: D-pad down Dance, up Flash on/off. Cross/Square near the booth uses the "Take the Decks" prompt.
+local function isDJ()
+	return show.DJ == player.UserId
+end
+
+local function firstPanelButton()
+	local best
+	for _, d in ipairs(body:GetDescendants()) do
+		if d:IsA("GuiButton") or d:IsA("TextBox") then
+			if not best or d.AbsolutePosition.Y < best.AbsolutePosition.Y then
+				best = d
+			end
+		end
+	end
+	return best
+end
+
+local function panelFocused()
+	local sel = GuiService.SelectedObject
+	return sel ~= nil and sel:IsDescendantOf(panel)
+end
+
+local dpad = {
+	[Enum.KeyCode.DPadLeft] = { DJ = function() send("FX", "Fire") end },
+	[Enum.KeyCode.DPadUp] = { DJ = function() send("FX", "Confetti") end, Raver = toggleFlash },
+	[Enum.KeyCode.DPadDown] = { DJ = function() send("FX", "Drop") end, Raver = toggleDance },
+	[Enum.KeyCode.DPadRight] = {
+		DJ = function()
+			if collapsed then -- expand the panel first
+				collapsed = false
+				body.Visible = true
+				panel.Size = UDim2.new(0, 300, 1, -340)
+				collapse.Text = "–"
+			end
+			GuiService.SelectedObject = firstPanelButton()
+		end,
+	},
+}
+
+ContextActionService:BindActionAtPriority("ShowDPad", function(_, state, input)
+	-- Leave the D-pad to GUI navigation while a menu or the panel has the selection.
+	if state ~= Enum.UserInputState.Begin or GuiService.SelectedObject ~= nil then
+		return Enum.ContextActionResult.Pass
+	end
+	local entry = dpad[input.KeyCode]
+	local fn = entry and (isDJ() and entry.DJ or entry.Raver)
+	if not fn then
+		return Enum.ContextActionResult.Pass
+	end
+	fn()
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.Medium.Value, Enum.KeyCode.DPadLeft, Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown, Enum.KeyCode.DPadRight)
+
+ContextActionService:BindActionAtPriority("ShowPanelBack", function(_, state)
+	if state == Enum.UserInputState.Begin and panelFocused() then
+		GuiService.SelectedObject = nil
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.ContextActionPriority.Medium.Value, Enum.KeyCode.ButtonB)
+
+-- Hint bar with the real button icons for the player's controller.
+local hintBar = new("Frame", {
+	Size = UDim2.fromOffset(0, 40),
+	AutomaticSize = Enum.AutomaticSize.X,
+	Position = UDim2.new(0.5, 0, 1, -12),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundColor3 = NAVY,
+	BackgroundTransparency = 0.25,
+	Visible = false,
+	Parent = gui,
+}, {
+	corner(20),
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+})
+
+local function refreshHints()
+	for _, c in ipairs(hintBar:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local hints = isDJ()
+			and { { Enum.KeyCode.DPadLeft, "Fire" }, { Enum.KeyCode.DPadUp, "Confetti" }, { Enum.KeyCode.DPadDown, "Drop" }, { Enum.KeyCode.DPadRight, "Panel" }, { Enum.KeyCode.ButtonB, "Back" } }
+		or { { Enum.KeyCode.DPadDown, "Dance" }, { Enum.KeyCode.DPadUp, "Flash" }, { Enum.KeyCode.ButtonY, "Shop" }, { Enum.KeyCode.ButtonB, "Back" } }
+	for i, h in ipairs(hints) do
+		local ok, image = pcall(function()
+			return UserInputService:GetImageForKeyCode(h[1])
+		end)
+		local item = new("Frame", { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, LayoutOrder = i, Parent = hintBar }, {
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4) }),
+		})
+		if ok and image and image ~= "" then
+			new("ImageLabel", { Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, Image = image, Parent = item })
+		else
+			new("TextLabel", { Size = UDim2.fromOffset(36, 28), BackgroundTransparency = 1, Text = h[1].Name:gsub("Button", ""):gsub("DPad", ""), Font = Enum.Font.GothamBold, TextColor3 = Config.LaneColors[1], TextScaled = true, Parent = item })
+		end
+		new("TextLabel", { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Text = h[2], Font = Enum.Font.GothamBold, TextColor3 = WHITE, TextSize = 18, LayoutOrder = 2, Parent = item })
+	end
+	hintBar.Visible = UserInputService:GetLastInputType().Name:find("Gamepad") ~= nil
+end
+UserInputService.LastInputTypeChanged:Connect(refreshHints)
+
 -- State sync ------------------------------------------------------------
 local ON = Config.LaneColors[4]
 local OFF = Color3.fromRGB(40, 36, 80)
@@ -623,6 +737,10 @@ local function applyState(s)
 	show = s
 	local isDJ = s.DJ == player.UserId
 	panel.Visible = isDJ
+	if not isDJ and panelFocused() then
+		GuiService.SelectedObject = nil
+	end
+	refreshHints()
 
 	if s.Playing and s.TrackName ~= "" then
 		banner.Text = ("NOW PLAYING: %s  ·  DJ %s"):format(s.TrackName, s.DJName ~= "" and s.DJName or "?")

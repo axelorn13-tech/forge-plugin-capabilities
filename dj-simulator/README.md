@@ -21,6 +21,23 @@ Shop upgrades:
 | Light Rig | +25% hype per hit, per level |
 | Pro Decks | unlocks the next track |
 
+## Controllers (PS5 / Xbox)
+
+| Who | Button | Does |
+|---|---|---|
+| Everyone | Square / X (near the booth) | Take the Decks |
+| Everyone | Triangle / Y | Open or close the shop |
+| Everyone | Circle / B | Close a menu or leave the DJ panel |
+| Everyone | Left stick / D-pad + Cross / A | Move around menus and press buttons |
+| Beat set | L2 · L1 · R1 · R2 (Xbox: LT · LB · RB · RT) | Hit lanes 1 to 4 |
+| DJ | D-pad left · up · down | Fire · Confetti · DROP |
+| DJ | D-pad right | Jump into the control panel |
+| Raver | D-pad down · up | Dance · Flash on/off |
+
+When a controller is in use, a hint bar shows these buttons with the right icons for the player's console. On a TV the UI is scaled up and kept inside the safe area. The audio ID box opens the console's on-screen keyboard.
+
+**Letting PS5 players join:** the game must be published and set to Public. In Studio, open *Game Settings → Basic Info* and check that **Console** is ticked under playable devices. In Creator Hub, open *Creations → (your game) → Audience → Maturity & Compliance* and complete the questionnaire. Roblox doesn't list unrated games, and console players may not see them.
+
 ## Files
 
 ```
